@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitoring Anak Magang | PTPN IV Regional VI</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#edf5f6;--card:#fff;--ink:#0b2730;--mut:#4f6c74;--line:#cfe1e4;--leaf:#00516c;--sawit:#009ea7;--red:#b83a26;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#061a21;--card:#0d2933;--ink:#e6f3f5;--mut:#98b8bf;--line:#1f4753;--leaf:#3cc6ce;--red:#ff8a75;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+header{background:#00516c;color:#fff;border-bottom:6px solid #009ea7;padding:18px 0}
+.in{max-width:1080px;margin:auto;padding:0 16px}
+header .in{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:24px;font-weight:800}header p{margin:0;opacity:.85}
+.login{display:flex;gap:6px}
+input,select,textarea,button{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{width:auto;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--sawit);outline-offset:2px}
+.main{background:var(--sawit);color:#00212b;border-color:var(--sawit)}
+nav{display:flex;gap:6px;margin:14px 0}
+nav button[aria-pressed=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stats button{text-align:left;border-top:4px solid var(--leaf)}
+.stats button[aria-pressed=true]{outline:3px solid var(--sawit)}
+.stats b{display:block;font-size:34px;font-weight:800;line-height:1.2}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+label{display:block;font-weight:600}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+h2{font-size:16px;margin:0 0 8px}
+.bar{display:grid;grid-template-columns:minmax(120px,220px) 1fr 40px;gap:10px;align-items:center;width:100%;border:0;padding:5px;background:none;text-align:left}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--leaf)}
+.bar[aria-pressed=true]{background:var(--bg)}.bar[aria-pressed=true] i{background:var(--sawit)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+small{color:var(--mut);display:block}
+.tag{font-weight:800;color:var(--leaf)}.tag.warn{color:var(--red)}.tag.off{color:var(--mut)}
+progress{width:120px;height:8px;accent-color:var(--leaf)}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div><h1>Monitoring Anak Magang</h1><p>PTPN IV Regional VI</p></div>
+  <div class="login"><input id="pin" type="password" placeholder="PIN" aria-label="PIN" autocomplete="off"><button class="main" id="load">Masuk</button></div>
+</div></header>
+<main class="in">
+<p id="msg" role="status">Isi PIN, lalu tekan Masuk.</p>
+<nav><button id="tabCek" aria-pressed="true">Dashboard</button><button id="tabIn" aria-pressed="false">Tambah anak magang</button></nav>
+
+<section id="secCek">
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+    <label>Bulan <input id="bulan" type="month"></label>
+    <label>Program <select id="fProg"></select></label>
+    <label>Cari nama / universitas <input id="cari" type="search"></label>
+  </div>
+  <div class="panel"><h2>Jumlah per unit (klik untuk melihat orangnya)</h2><div id="units"></div></div>
+  <div class="panel"><h2 id="total">Daftar anak magang</h2><div class="wrap" id="hasil"></div></div>
+</section>
+
+<section id="secIn" class="panel" hidden>
+  <div class="grid">
+    <label>Universitas / sekolah <input id="univ" list="lUniv"></label>
+    <label>Jurusan <input id="jurusan" list="lJur"></label>
+    <label>Program <select id="program"></select></label>
+    <label>Unit / bagian <select id="unit"></select></label>
+    <label>Tanggal awal <input id="awal" type="date"></label>
+    <label>Tanggal akhir <input id="akhir" type="date"></label>
+  </div>
+  <p><label>Nama mahasiswa, satu nama per baris
+    <textarea id="nama" rows="7" placeholder="Nama Mahasiswa&#10;Nama Lain; Agronomi (jika jurusannya beda)"></textarea></label></p>
+  <button class="main" id="save">Simpan</button>
+</section>
+
+<datalist id="lUniv"></datalist><datalist id="lJur"></datalist>
+</main>
+<script>
+// GANTI dengan URL Web App dari Apps Script (berakhiran /exec)
+const API = 'https://script.google.com/macros/s/AKfycbxUaeLu5WKAE0ylFK46_MhG5TUYGy63aP6c-ekklol5TBhBK_Gnvi5lW9x-38pT-neggg/exec';
+
+const UNITS = ['Kantor Pusat','SDM & Kesekretariatan','Bag. Sekretariat & Hukum','Bag. SDM & Sistem Manajemen','Bag. Akuntansi & Keuangan','Bag. Pengadaan & TI','Bag. Tanaman','Bag. Teknik & Pengolahan','Kebun Lama','Kebun Baru','Kebun Pulau Tiga','Kebun Tualang Sawit','Kebun Julok Rayeuk Utara','Kebun Cot Girek','PKS Pulau Tiga','PKS Tanjung Seumantoh','PKS Cot Girek'];
+const PROGRAMS = ['PKL','PMMB','Magang Kemnaker','Magang Mandiri','Magang Industri','Magang','Penelitian','Wawancara'];
+let data = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const opts = a => a.map(v => `<option>${esc(v)}</option>`).join('');
+const tgl = s => s.split('-').reverse().join('-');
+
+// Samakan penulisan unit yang berbeda-beda saat dihitung
+function unitName(u) {
+  const k = x => x.toLowerCase().replace(/bagian|bag\.?|dan|&|\s|\./g, '');
+  return UNITS.find(x => k(x) === k(u)) || u.trim() || '(tanpa unit)';
+}
+
+async function api(body) {
+  const res = await fetch(API, {method: 'POST', body: JSON.stringify({...body, pin: $('pin').value})});
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+  return out;
+}
+
+async function load() {
+  data = (await api({action: 'list'})).data;
+  $('lUniv').innerHTML = opts([...new Set(data.map(d => d.univ))].sort());
+  $('lJur').innerHTML = opts([...new Set(data.map(d => d.jurusan))].sort());
+  render();
+}
+
+let status = 'Aktif', unit = '';
+const STAT = ['Aktif','Segera berakhir','Belum mulai','Selesai',''];
+const day = s => Date.parse(s) / 864e5;
+const now = new Date();
+const today = new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const stat = d => !d.awal || !d.akhir ? 'Cek tanggal' : today < d.awal ? 'Belum mulai' : today > d.akhir ? 'Selesai' : 'Aktif';
+const ending = d => stat(d) === 'Aktif' && day(d.akhir) - day(today) <= 14;
+const match = (d, s) => !s || (s === 'Segera berakhir' ? ending(d) : stat(d) === s);
+
+function render() {
+  const m = $('bulan').value, p = $('fProg').value, q = $('cari').value.toLowerCase();
+  const [y, mo] = m.split('-').map(Number);
+  const first = m + '-01', last = m && m + '-' + new Date(y, mo, 0).getDate();
+  const base = data.filter(d => (!m || (d.awal && d.awal <= last && d.akhir >= first))
+    && (!p || d.program === p) && (d.nama + ' ' + d.univ).toLowerCase().includes(q));
+  $('stats').innerHTML = STAT.map(s => `<button data-s="${s}" aria-pressed="${s === status}"><b>${base.filter(d => match(d, s)).length}</b>${s || 'Semua'}</button>`).join('');
+  const rows = base.filter(d => match(d, status));
+  const count = {};
+  rows.forEach(d => count[unitName(d.unit)] = (count[unitName(d.unit)] || 0) + 1);
+  if (!count[unit]) unit = '';
+  const max = Math.max(1, ...Object.values(count));
+  $('units').innerHTML = Object.entries(count).sort((a, b) => b[1] - a[1]).map(([u, n]) =>
+    `<button class="bar" data-u="${esc(u)}" aria-pressed="${u === unit}"><span>${esc(u)}</span><span><i style="width:${n / max * 100}%"></i></span><b>${n}</b></button>`).join('') || 'Belum ada data untuk pilihan ini.';
+  const list = rows.filter(d => !unit || unitName(d.unit) === unit).sort((a, b) => a.akhir.localeCompare(b.akhir));
+  $('total').textContent = `${list.length} anak magang${unit ? ' di ' + unit : ''}`;
+  $('hasil').innerHTML = `<table><tr><th>Nama</th><th>Unit</th><th>Periode</th><th>Status</th></tr>${list.map(d => {
+    const s = stat(d), pct = Math.min(100, Math.max(0, (day(today) - day(d.awal)) / (day(d.akhir) - day(d.awal) || 1) * 100)) || 0;
+    const cls = ending(d) || s === 'Cek tanggal' ? 'warn' : s === 'Aktif' ? '' : 'off';
+    const info = s === 'Aktif' ? `sisa ${day(d.akhir) - day(today)} hari` : '';
+    return `<tr><td><b>${esc(d.nama)}</b><small>${esc(d.univ)}, ${esc(d.jurusan)}</small></td><td>${esc(unitName(d.unit))}<small>${esc(d.program)}</small></td><td>${tgl(d.awal)} s.d. ${tgl(d.akhir)}<small><progress max="100" value="${pct}"></progress></small></td><td><span class="tag ${cls}">${s}</span><small>${info}</small></td></tr>`;
+  }).join('')}</table>`;
+}
+
+async function run(button, fn) {
+  button.disabled = true;
+  $('msg').textContent = 'Memproses…';
+  try { $('msg').textContent = await fn(); }
+  catch (e) { $('msg').textContent = 'Gagal: ' + e.message; }
+  button.disabled = false;
+}
+
+$('load').onclick = e => run(e.target, async () => { await load(); return `${data.length} data dimuat.`; });
+
+$('save').onclick = e => run(e.target, async () => {
+  const c = {univ: $('univ').value.trim(), program: $('program').value, unit: $('unit').value, awal: $('awal').value, akhir: $('akhir').value};
+  const rows = $('nama').value.split('\n').map(x => x.trim()).filter(Boolean).map(line => {
+    const [nama, jur] = line.split(';').map(x => x.trim());
+    return {...c, nama, jurusan: jur || $('jurusan').value.trim()};
+  });
+  if (!rows.length || !c.univ || !c.unit || !c.program || !c.awal || !c.akhir) throw new Error('lengkapi semua isian');
+  if (c.akhir < c.awal) throw new Error('tanggal akhir lebih awal dari tanggal awal');
+  const r = await api({action: 'add', rows});
+  $('nama').value = '';
+  await load();
+  return `${r.added} data tersimpan.` + (r.skipped.length ? ` Dilewati karena sudah ada: ${r.skipped.join(', ')}` : '');
+});
+
+function tab(cek) {
+  $('secIn').hidden = cek; $('secCek').hidden = !cek;
+  $('tabIn').setAttribute('aria-pressed', !cek); $('tabCek').setAttribute('aria-pressed', cek);
+}
+$('tabIn').onclick = () => tab(false);
+$('tabCek').onclick = () => tab(true);
+$('unit').innerHTML = '<option value="">Pilih unit</option>' + opts(UNITS);
+$('program').innerHTML = opts(PROGRAMS);
+$('fProg').innerHTML = '<option value="">Semua program</option>' + opts(PROGRAMS);
+$('stats').onclick = e => { const b = e.target.closest('button'); if (b) { status = b.dataset.s; render(); } };
+$('units').onclick = e => { const b = e.target.closest('button'); if (b) { unit = unit === b.dataset.u ? '' : b.dataset.u; render(); } };
+$('bulan').oninput = () => { status = $('bulan').value ? '' : 'Aktif'; render(); };
+['fProg','cari'].forEach(id => $(id).oninput = render);
+render();
+</script>
+</body>
+</html>
